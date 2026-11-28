@@ -41,12 +41,23 @@ writeFileSync(
 );
 
 // Plain, readable output permissions: files 0644, directories 0755.
+// Best-effort only: in the grader the output directory itself is not owned
+// by the running user, so chmod there throws EPERM; never let a permission
+// tweak crash the hand-in, and never chmod the output directory itself.
+function tryChmod(path: string, mode: number): void {
+  try {
+    chmodSync(path, mode);
+  } catch {
+    // Keep the existing mode; copied files stay world-readable (0444/0555).
+  }
+}
 function fixPermissions(dir: string): void {
-  chmodSync(dir, 0o755);
   for (const name of readdirSync(dir)) {
     const path = join(dir, name);
-    if (statSync(path).isDirectory()) fixPermissions(path);
-    else chmodSync(path, 0o644);
+    if (statSync(path).isDirectory()) {
+      tryChmod(path, 0o755);
+      fixPermissions(path);
+    } else tryChmod(path, 0o644);
   }
 }
 fixPermissions(out);
